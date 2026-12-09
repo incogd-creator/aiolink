@@ -1569,7 +1569,17 @@
 
   /* ---------- 导出 / 导入 ---------- */
   document.getElementById("exportBtn").addEventListener("click",function(){
-    var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    function rd(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+    var bundle={
+      app:"aiolink",ver:2,exported:new Date().toISOString(),
+      data:data,
+      settings:rd(SETTINGS_KEY)||{},
+      memos:rd("lg_nav_memos_v1")||[],
+      wxLocs:rd("aiolink_wx_locs"),
+      quote:rd("aiolink_quote"),
+      theme:(function(){try{return localStorage.getItem("my-link-nav-theme");}catch(e){return null;}})()
+    };
+    var blob=new Blob([JSON.stringify(bundle,null,2)],{type:"application/json"});
     var a=document.createElement("a");
     a.href=URL.createObjectURL(blob);
     a.download="我的链接导航备份.json";
@@ -1586,7 +1596,18 @@
       try{
         var parsed=JSON.parse(reader.result);
         if(!parsed||!Array.isArray(parsed.categories)) throw new Error("bad");
-        if(parsed.merge){
+        /* 完整备份：同时还原设置、股票模块、备忘、天气城市、警示语、主题 */
+        if(parsed.app==="aiolink"&&parsed.ver>=2){
+          function wr(k,v){ if(v===undefined||v===null) return; try{ localStorage.setItem(k,typeof v==="string"?v:JSON.stringify(v)); }catch(e){} }
+          wr(SETTINGS_KEY,parsed.settings);
+          wr("lg_nav_memos_v1",parsed.memos);
+          wr("aiolink_wx_locs",parsed.wxLocs);
+          wr("aiolink_quote",parsed.quote);
+          wr("my-link-nav-theme",parsed.theme);
+          data=parsed.data; save();
+          toast("导入成功，正在刷新页面…");
+          setTimeout(function(){ location.reload(); },600);
+        }else if(parsed.merge){
           /* 合并导入：同名分组合并，链接按网址去重，现有数据不动 */
           var byName={};
           data.categories.forEach(function(c){ byName[c.name]=c; });
