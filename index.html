@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>我的链接导航 · v61</title>
+<title>我的链接导航 · v62</title>
 <style>
   :root{
     --bg:#101216;
@@ -537,7 +537,7 @@
     <button class="btn" id="bmImportBtn" type="button">📖 导入书签</button>
     <button class="btn" id="themeBtn" type="button" aria-label="切换深浅色主题">☀️ 浅色</button>
     <button class="btn" id="settingsBtn" type="button" aria-label="打开显示设置">⚙ 设置</button>
-    <span class="ver-badge">v61</span>
+    <span class="ver-badge">v62</span>
     <input type="file" id="importFile" accept=".json" hidden>
     <input type="file" id="bmImportFile" accept=".html,text/html" hidden>
   </div>
@@ -606,7 +606,7 @@
 </dialog>
 
 <dialog id="settingsDlg">
-  <h3>显示设置 <span class="ver-badge">v61</span></h3>
+  <h3>显示设置 <span class="ver-badge">v62</span></h3>
   <form id="settingsForm" method="dialog">
     <div class="field"><label for="sSize">图标大小（5 级，分组框随图标自动调整）</label>
       <select id="sSize">
@@ -678,7 +678,7 @@
   "use strict";
   var STORE_KEY = "my-link-nav-v1";
   var SETTINGS_KEY = "my-link-nav-settings";
-  var APP_VER = "v61";
+  var APP_VER = "v62";
   document.title = "我的链接导航 · " + APP_VER;
 
   /* ---------- 显示设置 ---------- */
@@ -693,6 +693,7 @@
       ["size","card","labels","target","sort","bg","bgDim","idxMode","watchMode","holdMode"].forEach(function(k){
         if(parsed && typeof parsed[k]==="string") settings[k]=parsed[k];
       });
+      if(parsed && parsed.sortChosen===true) settings.sortChosen=true;
       if(parsed && Array.isArray(parsed.quoteCols)){
         settings.quoteCols=parsed.quoteCols.filter(function(k){return typeof k==="string";});
       }
@@ -711,11 +712,12 @@
       }
     }
   }catch(e){}
-  /* 一次性迁移：老用户原来停在「手动」排序的，自动切到「常用优先」；之后仍可在显示设置里改回 */
+  /* 常用优先兜底：只要用户没在设置里亲自选过排序（sortChosen），「手动」一律视为旧默认，自动切到「常用优先」并写回存储；
+     用户亲自选过之后（包括选回手动），完全尊重其选择，不再干预。导入旧备份后同样生效。 */
   try{
-    if(!localStorage.getItem("aiolink_sort_freq_migrated")){
-      localStorage.setItem("aiolink_sort_freq_migrated","1");
-      if(settings.sort==="manual"){ settings.sort="freq"; }
+    if(settings.sort==="manual" && !settings.sortChosen){
+      settings.sort="freq";
+      saveSettings();
     }
   }catch(e){}
   if(!Array.isArray(settings.stockModules) || !settings.stockModules.length){
@@ -1572,7 +1574,9 @@
     settings.labels=this.value; commitSettings();
   });
   document.getElementById("sSort").addEventListener("change",function(){
-    settings.sort=this.value; commitSettings();
+    settings.sort=this.value;
+    settings.sortChosen=true; /* 用户亲自选过排序后，不再自动切换 */
+    commitSettings();
   });
   document.getElementById("sTarget").addEventListener("change",function(){
     settings.target=this.value; commitSettings();
